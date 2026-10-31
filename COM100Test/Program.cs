@@ -9,13 +9,46 @@ namespace COM100Test
     {
         public const string START_GAME = "0001";
         public const string CONTINUE_GAME = "0003";
+        public const string TYPE_BIG = "0011";
+        public const string TYPE_SMALL = "0012";
+        public const string TYPE_SINGLE = "0013";
+        public const string TYPE_DOUBLE = "0014";
+
+        private static int RandomNumber(string boxType, int previousNum = -1)
+        {
+            int result = -1;
+            var random = new Random();
+            while (result == -1 || result == previousNum)
+            {
+                switch (boxType)
+                {
+                    case TYPE_BIG:
+                        result = random.Next(10, 20);
+                        break;
+                    case TYPE_SMALL:
+                        result = random.Next(0, 10);
+                        break;
+                    case TYPE_SINGLE:
+                        result = (random.Next(0, 10) * 2) + 1;
+                        break;
+                    case TYPE_DOUBLE:
+                        result = random.Next(0, 10) * 2;
+                        break;
+                    default:
+                        return random.Next(0, 20);
+                }
+            }
+            return result;
+        }
 
         static void Main(string[] args)
         {
             try
             {
-                var ballNum = -1;
-                var simulateWait = false;
+                var boxId = -1;
+                var boxResult1 = -1;
+                var boxResult2 = -1;
+                var wait = false;
                 var port = new SerialPort("COM99");
                 port.Open();
 
@@ -29,22 +62,28 @@ namespace COM100Test
                         port.Read(buffer, 0, buffer.Length);
 
                         var received = Encoding.ASCII.GetString(buffer);
-                        Console.WriteLine(Encoding.ASCII.GetString(buffer));
+                        Console.WriteLine(received);
 
-                        simulateWait = received == START_GAME
-                            || received == CONTINUE_GAME;
+                        if (boxResult1 == -1)
+                            boxResult1 = RandomNumber(received);
+                        else if (boxResult2 == -1)
+                            boxResult2 = RandomNumber(received, boxResult1);
+
+                        wait = received == START_GAME || received == CONTINUE_GAME;
 
                         byte[] toSend = Encoding.ASCII.GetBytes(
                             received == START_GAME ? $"[{Codes.STARTED}]" : $"[{Codes.CONTINUING}]");
                         port.Write(toSend, 0, toSend.Length);
 
-                        if (simulateWait)
+                        if (wait)
                         {
                             Thread.Sleep(3500);
 
-                            if (ballNum >= 2)
+                            if (boxId >= 2)
                             {
-                                ballNum = -1;
+                                boxId = -1;
+                                boxResult1 = -1;
+                                boxResult2 = -1;
                                 toSend = Encoding.ASCII.GetBytes(
                                     $"[{Codes.RUNNING}][{Codes.CONTINUING}]");
                                 port.Write(toSend, 0, toSend.Length);
@@ -54,19 +93,19 @@ namespace COM100Test
                             }
                             else
                             {
-                                ballNum++;
-                                if (ballNum <= 0)
+                                boxId++;
+                                if (boxId <= 0)
                                 {
                                     toSend = Encoding.ASCII.GetBytes($"[{Codes.CONTINUING}]");
                                 }
                                 else
                                 {
                                     toSend = Encoding.ASCII.GetBytes(
-                                        $"[{Codes.RUNNING}][0{ballNum}{ballNum + 11}][{Codes.CONTINUING}]");
+                                        $"[{Codes.RUNNING}][0{boxId}{(boxId == 1 ? boxResult1 : boxResult2):D2}][{Codes.CONTINUING}]");
                                 }
                             }
                             port.Write(toSend, 0, toSend.Length);
-                            simulateWait = false;
+                            wait = false;
                         }
                     }
 
